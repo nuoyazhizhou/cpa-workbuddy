@@ -52,7 +52,7 @@ func (s *Service) currentHostCall() func(string, []byte) ([]byte, error) {
 	return s.hostCall
 }
 
-func hostAuthList(call func(string, []byte) ([]byte, error)) ([]hostAuthEntry, error) {
+func hostAuthListAll(call func(string, []byte) ([]byte, error)) ([]hostAuthEntry, error) {
 	if call == nil {
 		return nil, failure("host_unavailable", "host auth callback is unavailable", 503)
 	}
@@ -77,13 +77,54 @@ func hostAuthList(call func(string, []byte) ([]byte, error)) ([]hostAuthEntry, e
 		}
 		return nil, failure("host_auth_unavailable", msg, 503)
 	}
-	out := make([]hostAuthEntry, 0, len(envelope.Result.Files))
-	for _, entry := range envelope.Result.Files {
+	return envelope.Result.Files, nil
+}
+
+func hostAuthList(call func(string, []byte) ([]byte, error)) ([]hostAuthEntry, error) {
+	entries, err := hostAuthListAll(call)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]hostAuthEntry, 0, len(entries))
+	for _, entry := range entries {
 		if entry.Provider == provider || entry.Type == provider {
 			out = append(out, entry)
 		}
 	}
 	return out, nil
+}
+
+func hostAuthGetRawJSON(call func(string, []byte) ([]byte, error), authIndex string) ([]byte, error) {
+	if call == nil {
+		return nil, failure("host_unavailable", "host auth callback is unavailable", 503)
+	}
+	reqRaw, err := json.Marshal(struct {
+		AuthIndex string `json:"auth_index"`
+	}{AuthIndex: authIndex})
+	if err != nil {
+		return nil, failure("internal_error", "cannot encode host auth lookup", 500)
+	}
+	reply, err := call("host.auth.get", reqRaw)
+	if err != nil {
+		return nil, failure("host_auth_unavailable", "cannot load credential from the CPA host", 503)
+	}
+	var envelope struct {
+		OK     bool `json:"ok"`
+		Result struct {
+			JSON json.RawMessage `json:"json"`
+		} `json:"result"`
+		Error *struct {
+			Message string `json:"message"`
+		} `json:"error"`
+	}
+	if err := json.Unmarshal(reply, &envelope); err != nil || !envelope.OK || len(bytes.TrimSpace(envelope.Result.JSON)) == 0 {
+		msg := "cannot load credential from the CPA host"
+		if envelope.Error != nil && strings.TrimSpace(envelope.Error.Message) != "" {
+			msg = envelope.Error.Message
+		}
+		return nil, failure("auth_not_found", msg, 404)
+	}
+	return bytes.Clone(envelope.Result.JSON), nil
 }
 
 // hostAuthStillEnabled checks live host metadata without loading every account.

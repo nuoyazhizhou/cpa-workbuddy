@@ -113,6 +113,15 @@ func refreshFailure(err error) error {
 	return failure("refresh_failed", "WorkBuddy token refresh failed", 502)
 }
 
+func refreshRejected(err error) bool {
+	detail, ok := errors.AsType[*upstreamError](err)
+	if !ok {
+		return false
+	}
+	return detail.status == 401 || detail.code == 11001 || detail.code == 12153 ||
+		detail.authReason == "invalid_grant" || detail.authReason == "revoked"
+}
+
 func canAttemptRenew(stored credential) bool {
 	if strings.TrimSpace(stored.RefreshToken) == "" {
 		return false
@@ -207,10 +216,20 @@ func (s *Service) renewAccount(ctx context.Context, auth AuthData, callbackID st
 		return AuthData{}, ModelResponse{}, false, err
 	}
 	delete(headers, "Authorization")
-	headers["X-Refresh-Token"] = []string{stored.RefreshToken}
+	activeRefresh := stored.RefreshToken
+	headers["X-Refresh-Token"] = []string{activeRefresh}
 	headers["X-Auth-Refresh-Source"] = []string{"plugin"}
 	var token tokenData
-	if err := request(ctx, chosen, callbackID, call, "POST", "/v2/plugin/auth/token/refresh", headers, []byte("{}"), &token); err != nil {
+	err = request(ctx, chosen, callbackID, call, "POST", "/v2/plugin/auth/token/refresh", headers, []byte("{}"), &token)
+	if err != nil && refreshRejected(err) {
+		if candidate, ok := newerSharedRefreshToken(call, stored, chosen, activeRefresh); ok {
+			activeRefresh = candidate
+			headers["X-Refresh-Token"] = []string{activeRefresh}
+			token = tokenData{}
+			err = request(ctx, chosen, callbackID, call, "POST", "/v2/plugin/auth/token/refresh", headers, []byte("{}"), &token)
+		}
+	}
+	if err != nil {
 		return AuthData{}, ModelResponse{}, false, refreshFailure(err)
 	}
 	if !token.valid() {
@@ -218,6 +237,7 @@ func (s *Service) renewAccount(ctx context.Context, auth AuthData, callbackID st
 	}
 	token.resolveExpiry(time.Now())
 	next := stored
+	next.RefreshToken = activeRefresh
 	next.AccessToken = token.AccessToken
 	if token.RefreshToken != "" {
 		next.RefreshToken = token.RefreshToken

@@ -104,7 +104,11 @@ func (h *rotationHost) call(method string, raw []byte) ([]byte, error) {
 		defer h.mu.Unlock()
 		files := []map[string]string{}
 		for id := range h.files {
-			files = append(files, map[string]string{"id": id, "auth_index": id, "provider": "workbuddy"})
+			provider := "workbuddy"
+			if strings.HasPrefix(id, "workbuddycn-") || strings.HasPrefix(id, "workbuddyglobal-") {
+				provider = "freetier"
+			}
+			files = append(files, map[string]string{"id": id, "auth_index": id, "name": id, "provider": provider, "type": provider})
 		}
 		return json.Marshal(map[string]any{"ok": true, "result": map[string]any{"files": files}})
 	case "host.auth.get":
