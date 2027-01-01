@@ -153,7 +153,11 @@ func chatHTTPFailure(status int, headers map[string][]string, body []byte) *Erro
 	case upstream.has("10085"):
 		code, message, status, matched = "client_version_rejected", "WorkBuddy rejected the client version", http.StatusBadGateway, "10085"
 	case upstream.has("11140") || strings.Contains(text, "account has been restricted due to unusual activity") || strings.Contains(text, "账号存在异常行为") || strings.Contains(text, "帳號存在異常行為"):
+		// Account restriction is account-wide, not model-specific: park the
+		// whole credential so CPA stops trying other models on the same
+		// restricted account instead of repeating the 11140 refusal.
 		code, message, matched = "account_restricted", "WorkBuddy restricted this account; account review is required", "11140"
+		credentialScoped = true
 	case upstream.has("14018") || strings.Contains(text, "credits exhausted") || strings.Contains(text, "额度已用尽"):
 		// Credit packages are account-wide, so the refusal applies to every
 		// model on the credential until balance or subscription is restored.

@@ -127,6 +127,16 @@ func TestChatQuotaRefusalsCarryScopeAndReset(t *testing.T) {
 			wantRetryMax: -1,
 		},
 		{
+			name:         "11140-account-restriction-is-credential-scoped",
+			status:       403,
+			body:         `{"code":11140,"msg":"account restricted"}`,
+			wantCode:     "account_restricted",
+			wantUpstream: "11140",
+			wantScoped:   true,
+			wantRetryMin: -1,
+			wantRetryMax: -1,
+		},
+		{
 			name:         "other-429-keeps-header-hint",
 			status:       429,
 			header:       "33",
