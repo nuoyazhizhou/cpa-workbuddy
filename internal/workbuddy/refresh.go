@@ -181,6 +181,11 @@ func (s *Service) renewAccount(ctx context.Context, auth AuthData, callbackID st
 	if err != nil {
 		return AuthData{}, ModelResponse{}, false, err
 	}
+	if chosen, siteErr := credentialSite(stored); siteErr == nil && s.desktopOwnsCredential(stored, chosen) {
+		// The desktop client owns this login's rotation. Never refresh its
+		// tokens from the plugin: doing so would invalidate the desktop session.
+		return auth, ModelResponse{}, false, nil
+	}
 	for key, result := range account.results {
 		if time.Since(result.at) >= refreshResultLifetime {
 			delete(account.results, key)
@@ -272,6 +277,15 @@ func (s *Service) refresh(ctx context.Context, raw []byte, call func(string, []b
 	auth, err := checkedAuth(req.AuthID, req.AuthProvider, req.StorageJSON, req.Metadata)
 	if err != nil {
 		return RefreshResponse{}, err
+	}
+	stored, _, _, err := credentialFromJSON(auth.StorageJSON)
+	if err != nil {
+		return RefreshResponse{}, err
+	}
+	if chosen, siteErr := credentialSite(stored); siteErr == nil && s.desktopOwnsCredential(stored, chosen) {
+		// The desktop client owns this login's refresh rotation; return the
+		// credential untouched and postpone the host's next refresh attempt.
+		return RefreshResponse{Auth: auth, NextRefreshAfter: desktopRefreshAfter()}, nil
 	}
 	next, err := s.renew(ctx, auth, req.HostCallbackID, call)
 	if err != nil {

@@ -288,6 +288,9 @@ func (s *Service) resolveAuthRecord(ctx context.Context, callbackID string, call
 }
 
 func (s *Service) ensureFreshCredential(ctx context.Context, callbackID string, call func(string, []byte) ([]byte, error), rec hostAuthRecord) (hostAuthRecord, error) {
+	if s.desktopOwnsCredential(rec.Stored, rec.Site) {
+		return rec, nil
+	}
 	if rec.Stored.ExpiresAt.IsZero() || time.Now().Add(billingRefreshLead).Before(rec.Stored.ExpiresAt) {
 		return rec, nil
 	}

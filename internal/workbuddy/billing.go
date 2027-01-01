@@ -789,6 +789,20 @@ func (s *Service) runAccountCheckinRecord(ctx context.Context, callbackID string
 	mu.Lock()
 	defer mu.Unlock()
 
+	if s.desktopOwnsCredential(rec.Stored, rec.Site) {
+		res := DailyActionResult{
+			AuthIndex:   rec.AuthIndex,
+			AuthID:      rec.Auth.ID,
+			Label:       rec.Auth.Label,
+			Site:        rec.Site.id,
+			Kind:        "checkin",
+			Outcome:     "skipped",
+			Message:     "desktop_active",
+			PerformedAt: time.Now(),
+		}
+		s.cacheDailyStatus(accountBillingKey(rec.Auth.ID, rec.AuthIndex), res)
+		return res
+	}
 	res, nextRec := s.executeCheckin(ctx, callbackID, call, rec)
 	s.cacheDailyStatus(accountBillingKey(nextRec.Auth.ID, nextRec.AuthIndex), res)
 	if res.Outcome == "claimed" || res.Outcome == "done" {
