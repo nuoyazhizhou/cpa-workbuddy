@@ -4,6 +4,7 @@ import (
 	"context"
 	_ "embed"
 	"encoding/json"
+	"errors"
 	"net/http"
 	"net/url"
 	"slices"
@@ -266,6 +267,79 @@ func (s *Service) HandleManagement(ctx context.Context, callbackID string, call 
 			"config":    s.Config(),
 			"scheduler": s.SchedulerSnapshot(),
 		})
+
+	case method == http.MethodGet && path == base+"/import/status":
+		status := s.DesktopImportStatusView(call, query.Get("site"))
+		return jsonManagementResult(http.StatusOK, map[string]any{"sites": status})
+
+	case method == http.MethodPost && path == base+"/import":
+		var req struct {
+			Site string `json:"site"`
+		}
+		if err := decode(body, &req); err != nil {
+			return ManagementResult{}, err
+		}
+		sites := []string{"workbuddy", "workbuddy-ai"}
+		if _, ok := selectSite(req.Site); ok {
+			sites = []string{req.Site}
+		} else if strings.TrimSpace(req.Site) != "" {
+			return ManagementResult{}, failure("invalid_site", "provider must be workbuddy or workbuddy-ai", 400)
+		}
+		results := make([]DesktopImportResult, 0, len(sites))
+		warnings := make([]map[string]any, 0)
+		for _, siteID := range sites {
+			res, err := s.ImportDesktopLogin(ctx, callbackID, call, siteID)
+			if err != nil {
+				code, message := "import_failed", err.Error()
+				var detail *Error
+				if errors.As(err, &detail) {
+					code, message = detail.Code, detail.Message
+				}
+				warnings = append(warnings, map[string]any{"site": siteID, "code": code, "message": message})
+				continue
+			}
+			results = append(results, res)
+		}
+		return jsonManagementResult(http.StatusOK, map[string]any{"imported": results, "warnings": warnings})
+
+	case method == http.MethodPost && path == base+"/login/start":
+		var req struct {
+			Site string `json:"site"`
+		}
+		if err := decode(body, &req); err != nil {
+			return ManagementResult{}, err
+		}
+		view, err := s.StartManagedLogin(ctx, callbackID, call, req.Site)
+		if err != nil {
+			return ManagementResult{}, err
+		}
+		return jsonManagementResult(http.StatusOK, view)
+
+	case method == http.MethodPost && path == base+"/login/poll":
+		var req struct {
+			FlowID string `json:"flow_id"`
+		}
+		if err := decode(body, &req); err != nil {
+			return ManagementResult{}, err
+		}
+		view, err := s.PollManagedLogin(ctx, callbackID, call, req.FlowID)
+		if err != nil {
+			return ManagementResult{}, err
+		}
+		return jsonManagementResult(http.StatusOK, view)
+
+	case method == http.MethodPost && path == base+"/login/cancel":
+		var req struct {
+			FlowID string `json:"flow_id"`
+		}
+		if err := decode(body, &req); err != nil {
+			return ManagementResult{}, err
+		}
+		view, err := s.CancelManagedLogin(req.FlowID)
+		if err != nil {
+			return ManagementResult{}, err
+		}
+		return jsonManagementResult(http.StatusOK, view)
 
 	default:
 		return ManagementResult{}, failure("route_not_found", "unknown management path", 404)

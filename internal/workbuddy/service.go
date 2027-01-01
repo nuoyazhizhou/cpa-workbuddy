@@ -102,6 +102,7 @@ type Service struct {
 	closed        bool
 	closeOnce     sync.Once
 	sessions      map[string]*session
+	loginSites    map[string]string
 	execCtx       context.Context
 	cancelExec    context.CancelFunc
 	jobs          sync.WaitGroup
@@ -135,6 +136,7 @@ func New() *Service {
 	ctx, cancel := context.WithCancel(context.Background())
 	s := &Service{
 		sessions:   make(map[string]*session),
+		loginSites: make(map[string]string),
 		execCtx:    ctx,
 		cancelExec: cancel,
 		cfg:        DefaultPluginConfig(),

@@ -31,6 +31,11 @@ const (
 	CheckinPath       = "/v0/management/plugins/" + Name + "/checkin"
 	SettingsPath      = "/v0/management/plugins/" + Name + "/settings"
 	ModelsPath        = "/v0/management/plugins/" + Name + "/models"
+	ImportStatusPath  = "/v0/management/plugins/" + Name + "/import/status"
+	ImportPath        = "/v0/management/plugins/" + Name + "/import"
+	LoginStartPath    = "/v0/management/plugins/" + Name + "/login/start"
+	LoginPollPath     = "/v0/management/plugins/" + Name + "/login/poll"
+	LoginCancelPath   = "/v0/management/plugins/" + Name + "/login/cancel"
 	TransferBasePath  = "/v0/management/plugins/" + Name + "/transfer"
 	PanelResourcePath = "/panel"
 	MaxRPCPayload     = 64 << 20
@@ -243,6 +248,11 @@ func (r *Runtime) Handle(method string, raw []byte) []byte {
 					{Method: "PUT", Path: SettingsPath},
 					{Method: "GET", Path: ModelsPath},
 					{Method: "POST", Path: ModelsPath + "/allow-paid"},
+					{Method: "GET", Path: ImportStatusPath},
+					{Method: "POST", Path: ImportPath},
+					{Method: "POST", Path: LoginStartPath},
+					{Method: "POST", Path: LoginPollPath},
+					{Method: "POST", Path: LoginCancelPath},
 					{Method: "POST", Path: TransferBasePath + "/preview"},
 					{Method: "POST", Path: TransferBasePath + "/export"},
 					{Method: "POST", Path: TransferBasePath + "/import"},

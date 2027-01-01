@@ -175,6 +175,7 @@ type credential struct {
 	ModelSnapshot         *modelSnapshot `json:"model_snapshot"`
 	ModelDiscoveryFailure string         `json:"model_discovery_failure"`
 	Generation            string         `json:"credential_generation"`
+	Provenance            string         `json:"provenance,omitempty"`
 }
 
 func makeAuth(chosen site, token tokenData, who account, ent enterpriseAccount) (AuthData, error) {
@@ -201,7 +202,7 @@ func makeAuth(chosen site, token tokenData, who account, ent enterpriseAccount) 
 		Site: chosen.id, UID: strings.TrimSpace(who.UID), EnterpriseID: ent.id,
 		DisplayName: person, AccessToken: token.AccessToken, RefreshToken: token.RefreshToken,
 		Domain: token.Domain, TokenType: token.TokenType, ExpiresAt: time.UnixMilli(token.ExpiresAt).UTC(),
-		Generation: rand.Text(),
+		Generation: rand.Text(), Provenance: "login",
 	}
 	if token.RefreshExpiresAt > 0 {
 		expires := time.UnixMilli(token.RefreshExpiresAt).UTC()
