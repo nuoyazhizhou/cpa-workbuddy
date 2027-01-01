@@ -1,7 +1,9 @@
 package workbuddy_test
 
 import (
+	"bytes"
 	"context"
+	"encoding/base64"
 	"encoding/json"
 	"os"
 	"path/filepath"
@@ -29,6 +31,107 @@ func writeDesktopObservation(t *testing.T, home, subdir, prefix, uid string, act
 	name := prefix + ".1.observation.json"
 	if err := os.WriteFile(filepath.Join(dir, name), raw, 0o644); err != nil {
 		t.Fatal(err)
+	}
+}
+
+func writeDesktopInfo(t *testing.T, home, subdir, prefix, uid string, lastRefreshTime time.Time) {
+	t.Helper()
+	dir := filepath.Join(home, subdir, "auth")
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	raw, err := json.Marshal(map[string]any{
+		"account": map[string]any{"uid": uid, "type": "personal"},
+		"auth": map[string]any{
+			"lastRefreshTime": lastRefreshTime.UnixMilli(),
+			"expiresAt":       lastRefreshTime.Add(time.Hour).UnixMilli(),
+		},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, prefix), raw, 0o644); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func refreshIdentityWithJWT(t *testing.T, site, uid string, iat time.Time, remaining time.Duration) workbuddy.AuthData {
+	t.Helper()
+	auth := refreshIdentity(t, site, "", remaining)
+	fields := make(map[string]any, len(auth.Metadata)+2)
+	for k, v := range auth.Metadata {
+		fields[k] = v
+	}
+	fields["uid"] = uid
+	header := base64.RawURLEncoding.EncodeToString([]byte(`{"alg":"none","typ":"JWT"}`))
+	claims, err := json.Marshal(map[string]any{"sub": uid, "iat": iat.Unix(), "exp": iat.Add(time.Hour).Unix()})
+	if err != nil {
+		t.Fatal(err)
+	}
+	fields["access_token"] = header + "." + base64.RawURLEncoding.EncodeToString(claims) + ".signature"
+	encoded, err := json.Marshal(fields)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return parseRefreshAuth(t, encoded)
+}
+
+func TestRefreshConvergesWhenDesktopRefreshedNewer(t *testing.T) {
+	now := time.Now().UTC().Truncate(time.Second)
+	home := t.TempDir()
+	t.Setenv(workbuddy.DesktopHomeEnv, home)
+	writeDesktopObservation(t, home, ".workbuddy-ai", "workbuddy-desktop-ai.info", "person", true, now.UnixMilli())
+	writeDesktopInfo(t, home, ".workbuddy-ai", "workbuddy-desktop-ai.info", "person", now)
+	infoPath := filepath.Join(home, ".workbuddy-ai", "auth", "workbuddy-desktop-ai.info")
+	before, err := os.ReadFile(infoPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	s := workbuddy.New()
+	defer s.Close()
+	auth := refreshIdentityWithJWT(t, "workbuddy-ai", "person", now.Add(-time.Hour), time.Minute)
+	h := newRotationHost(t, auth)
+	result, err := invoke(s, context.Background(), "auth.refresh", refreshWire(auth), h.call)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := result.(workbuddy.RefreshResponse)
+	if got.Auth.Metadata["access_token"] != "access-next" || got.Auth.Metadata["refresh_token"] != "refresh-next" {
+		t.Fatalf("desktop-newer convergence did not rotate our own token pair: %+v", got.Auth.Metadata)
+	}
+	if len(h.refreshes) != 1 || strings.Join(h.refreshes[0].Headers["X-Refresh-Token"], "") != "refresh-start" {
+		t.Fatal("convergence must refresh using our own stored refresh token")
+	}
+	after, err := os.ReadFile(infoPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !bytes.Equal(before, after) {
+		t.Fatal("desktop state must never be written by the plugin")
+	}
+}
+
+func TestRefreshSkipsWhenOurTokenIsNewerThanDesktop(t *testing.T) {
+	now := time.Now().UTC().Truncate(time.Second)
+	home := t.TempDir()
+	t.Setenv(workbuddy.DesktopHomeEnv, home)
+	writeDesktopObservation(t, home, ".workbuddy-ai", "workbuddy-desktop-ai.info", "person", true, now.UnixMilli())
+	writeDesktopInfo(t, home, ".workbuddy-ai", "workbuddy-desktop-ai.info", "person", now.Add(-time.Hour))
+
+	s := workbuddy.New()
+	defer s.Close()
+	auth := refreshIdentityWithJWT(t, "workbuddy-ai", "person", now, time.Minute)
+	h := newRotationHost(t, auth)
+	h.onRefresh = func(httpRequest) ([]byte, error) {
+		t.Fatal("plugin must not rotate when its token is at least as fresh as the desktop's")
+		return nil, nil
+	}
+	if _, err := invoke(s, context.Background(), "auth.refresh", refreshWire(auth), h.call); err != nil {
+		t.Fatal(err)
+	}
+	if len(h.refreshes) != 0 {
+		t.Fatal("unexpected upstream refresh")
 	}
 }
 

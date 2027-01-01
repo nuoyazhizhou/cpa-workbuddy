@@ -17,7 +17,7 @@ func TestDesktopActiveUIDFromDirInternal(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(dir, "workbuddy-desktop-ai.info"), raw, 0o644); err != nil {
 		t.Fatal(err)
 	}
-	if got := desktopActiveUID("workbuddy-ai"); got != "active-uid" {
-		t.Fatalf("desktopActiveUID = %q, want active-uid", got)
+	if got := desktopActiveStateFor("workbuddy-ai").UID; got != "active-uid" {
+		t.Fatalf("desktopActiveStateFor = %q, want active-uid", got)
 	}
 }

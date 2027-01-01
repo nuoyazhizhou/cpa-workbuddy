@@ -288,9 +288,6 @@ func (s *Service) resolveAuthRecord(ctx context.Context, callbackID string, call
 }
 
 func (s *Service) ensureFreshCredential(ctx context.Context, callbackID string, call func(string, []byte) ([]byte, error), rec hostAuthRecord) (hostAuthRecord, error) {
-	if s.desktopOwnsCredential(rec.Stored, rec.Site) {
-		return rec, nil
-	}
 	if rec.Stored.ExpiresAt.IsZero() || time.Now().Add(billingRefreshLead).Before(rec.Stored.ExpiresAt) {
 		return rec, nil
 	}
@@ -317,6 +314,11 @@ func (s *Service) refreshAndSaveRecord(ctx context.Context, callbackID string, c
 	nextStored, _, _, err := credentialFromJSON(nextAuth.StorageJSON)
 	if err != nil {
 		return hostAuthRecord{}, err
+	}
+	if bytes.Equal(nextAuth.StorageJSON, rec.Auth.StorageJSON) {
+		// No rotation occurred (for example the desktop owns this login and
+		// has no newer token): do not persist an unchanged credential.
+		return rec, nil
 	}
 	if err := hostAuthSaveCredential(call, rec, nextAuth); err != nil {
 		emitHostLog(call, callbackID, "warn", "WorkBuddy failed to persist refreshed credential", map[string]any{

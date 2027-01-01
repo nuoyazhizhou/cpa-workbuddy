@@ -182,9 +182,12 @@ func (s *Service) renewAccount(ctx context.Context, auth AuthData, callbackID st
 		return AuthData{}, ModelResponse{}, false, err
 	}
 	if chosen, siteErr := credentialSite(stored); siteErr == nil && s.desktopOwnsCredential(stored, chosen) {
-		// The desktop client owns this login's rotation. Never refresh its
-		// tokens from the plugin: doing so would invalidate the desktop session.
-		return auth, ModelResponse{}, false, nil
+		// Converge only when the desktop refreshed its token after ours was
+		// issued. Rotation uses our own refresh token in the same upstream
+		// session; desktop credentials are never read or written.
+		if !desktopHasNewerToken(stored, chosen) {
+			return auth, ModelResponse{}, false, nil
+		}
 	}
 	for key, result := range account.results {
 		if time.Since(result.at) >= refreshResultLifetime {
@@ -283,9 +286,12 @@ func (s *Service) refresh(ctx context.Context, raw []byte, call func(string, []b
 		return RefreshResponse{}, err
 	}
 	if chosen, siteErr := credentialSite(stored); siteErr == nil && s.desktopOwnsCredential(stored, chosen) {
-		// The desktop client owns this login's refresh rotation; return the
-		// credential untouched and postpone the host's next refresh attempt.
-		return RefreshResponse{Auth: auth, NextRefreshAfter: desktopRefreshAfter()}, nil
+		// The desktop owns this login. Only rotate our own pair when the
+		// desktop has refreshed strictly later than our imported access token;
+		// otherwise return untouched and postpone the next refresh attempt.
+		if !desktopHasNewerToken(stored, chosen) {
+			return RefreshResponse{Auth: auth, NextRefreshAfter: desktopRefreshAfter()}, nil
+		}
 	}
 	next, err := s.renew(ctx, auth, req.HostCallbackID, call)
 	if err != nil {
