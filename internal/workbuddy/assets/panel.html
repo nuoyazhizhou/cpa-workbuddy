@@ -3509,6 +3509,15 @@
                   </label>
                 </div>
               </div>
+              <div class="field-row">
+                <div class="field-copy">
+                  <label class="field-title" for="cfgExcludeModels">排除指定模型（进入供应列表前过滤）</label>
+                  <span class="field-hint">逗号分隔，支持 * 通配符，如 glm-5.4,*-paid,wb/kimi-k3.1-pro；留空表示不额外排除</span>
+                </div>
+                <div class="field-control">
+                  <input type="text" id="cfgExcludeModels" class="cp-input" placeholder="例如 glm-5.4,*-paid" onchange="onConfigFormInput()">
+                </div>
+              </div>
             </div>
 
             <div id="configPrefixWarning" class="inline-banner" hidden>
@@ -5407,6 +5416,7 @@
         smart_model_aggregation: el("cfgSmartAggregation").checked,
         block_paid_after_free: el("cfgBlockPaidAfterFree").checked,
         exclude_auto_models: el("cfgExcludeAutoModels").checked,
+        exclude_models: el("cfgExcludeModels").value.trim(),
         auto_checkin_enabled: el("cfgAutoEnabled").checked,
         auto_checkin_time: el("cfgAnchorTime").value.trim(),
         min_credit_threshold: Number(el("cfgMinCreditThreshold").value.trim()),
@@ -5495,6 +5505,7 @@
         smart_model_aggregation: !!cfg.smart_model_aggregation,
         block_paid_after_free: cfg.block_paid_after_free === true,
         exclude_auto_models: cfg.exclude_auto_models !== false,
+        exclude_models: cfg.exclude_models || "",
         auto_checkin_enabled: !!cfg.auto_checkin_enabled,
         auto_checkin_time: cfg.auto_checkin_time || "09:00",
         min_credit_threshold: Number.isFinite(Number(cfg.min_credit_threshold)) ? Number(cfg.min_credit_threshold) : 0,
@@ -5505,6 +5516,7 @@
       el("cfgSmartAggregation").checked = savedConfigSnapshot.smart_model_aggregation;
       el("cfgBlockPaidAfterFree").checked = savedConfigSnapshot.block_paid_after_free;
       el("cfgExcludeAutoModels").checked = savedConfigSnapshot.exclude_auto_models;
+      el("cfgExcludeModels").value = savedConfigSnapshot.exclude_models || "";
       el("cfgAutoEnabled").checked = savedConfigSnapshot.auto_checkin_enabled;
       el("cfgAnchorTime").value = savedConfigSnapshot.auto_checkin_time;
       el("cfgMinCreditThreshold").value = savedConfigSnapshot.min_credit_threshold;
@@ -6835,3 +6847,4 @@
   </script>
 </body>
 </html>
+
