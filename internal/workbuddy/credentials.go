@@ -175,6 +175,11 @@ type credential struct {
 	ModelSnapshot         *modelSnapshot `json:"model_snapshot"`
 	ModelDiscoveryFailure string         `json:"model_discovery_failure"`
 	Generation            string         `json:"credential_generation"`
+	// ExcludedModels mirrors the CPA management UI's per-credential model
+	// exclusion rules. The host stores this field inside the credential JSON
+	// itself, so the plugin must round-trip it on every save/refresh or the
+	// GUI-saved rules would be silently dropped.
+	ExcludedModels []string `json:"excluded_models,omitempty"`
 }
 
 func makeAuth(chosen site, token tokenData, who account, ent enterpriseAccount) (AuthData, error) {
