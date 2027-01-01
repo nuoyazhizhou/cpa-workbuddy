@@ -71,6 +71,32 @@ func filterExcludedCatalogModels(siteID, prefix string, models []CatalogModel, p
 	return out
 }
 
+// filterCooldownSuppliedModels removes models the account currently refuses
+// with a 6004 usage-frequency cooldown so the host unregisters them from this
+// credential's supply list until the usage window reopens. Cooldown entries
+// carry the model exactly as requested at chat time, so raw, canonical, and
+// prefixed spellings are all matched.
+func filterCooldownSuppliedModels(siteID, prefix string, models []CatalogModel, cooldowns []ModelCooldown) []CatalogModel {
+	if len(models) == 0 || len(cooldowns) == 0 {
+		return models
+	}
+	out := make([]CatalogModel, 0, len(models))
+	for _, model := range models {
+		cooled := false
+		for _, cooldown := range cooldowns {
+			pattern := strings.ToLower(strings.TrimSpace(cooldown.Model))
+			if pattern != "" && isModelExcluded(siteID, model.ID, prefix, []string{pattern}) {
+				cooled = true
+				break
+			}
+		}
+		if !cooled {
+			out = append(out, model)
+		}
+	}
+	return out
+}
+
 // filterExcludedCatalog applies the active exclude_models setting to a
 // catalog list using the site's configured prefix.
 func (s *Service) filterExcludedCatalog(siteID string, models []CatalogModel) []CatalogModel {

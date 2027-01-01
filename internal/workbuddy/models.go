@@ -227,6 +227,9 @@ func (s *Service) finishDiscovery(ctx context.Context, req authModelRequest, cal
 	if s.smartModelAggregationEnabled() {
 		exposedModels = aggregateCatalogModels(exposedModels)
 	}
+	if cooldowns := s.modelCooldownsFor(req.AuthID); len(cooldowns) > 0 {
+		exposedModels = filterCooldownSuppliedModels(chosen.id, prefix, exposedModels, cooldowns)
+	}
 	if status == "success" && len(exposedModels) == 0 {
 		status = "empty"
 	}
