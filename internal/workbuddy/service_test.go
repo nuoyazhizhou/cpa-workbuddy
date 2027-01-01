@@ -163,6 +163,7 @@ func TestLoginURLTrustAndOpaqueSessionState(t *testing.T) {
 		valid bool
 	}{
 		{"workbuddy", "https://www.workbuddy.cn/login?platform=workbuddy&state=upstream", true},
+		{"workbuddy", "https://copilot.tencent.com/login?platform=CLI&state=upstream", true},
 		{"workbuddy", "https://www.codebuddy.cn/login", true},
 		{"workbuddy-ai", "https://www.workbuddy.ai/login", true},
 		{"workbuddy", "http://www.workbuddy.cn/login", false},
@@ -184,7 +185,7 @@ func TestLoginURLTrustAndOpaqueSessionState(t *testing.T) {
 				if tc.site == "workbuddy-ai" {
 					expectedHost = "www.workbuddy.ai"
 				}
-				if u.Scheme != "https" || u.Host != expectedHost || u.Path != "/v2/plugin/auth/state" || u.Query().Get("platform") != tc.site || req.Method != "POST" || string(req.Body) != "{}" || req.CallbackID != "start-callback" {
+				if u.Scheme != "https" || u.Host != expectedHost || u.Path != "/v2/plugin/auth/state" || u.Query().Get("platform") != "CLI" || req.Method != "POST" || string(req.Body) != "{}" || req.CallbackID != "start-callback" {
 					t.Error("state request did not follow the fixed host contract")
 				}
 				for _, name := range []string{"X-No-Authorization", "X-No-User-Id", "X-No-Enterprise-Id", "X-No-Department-Info"} {
@@ -210,8 +211,8 @@ func TestLoginURLTrustAndOpaqueSessionState(t *testing.T) {
 			}
 			flow := got.(workbuddy.StartResponse)
 			page, _ := url.Parse(flow.URL)
-			if page.Query().Get("version") != "5.9.3" || len(page.Query().Get("loginSessionId")) != 64 || len(flow.State) != 64 || flow.State == page.Query().Get("loginSessionId") || flow.State == "upstream" {
-				t.Fatal("browser version or independent random states are missing")
+			if page.String() != tc.page || len(flow.State) != 64 || flow.State == "upstream" {
+				t.Fatal("browser login URL was modified or local state is invalid")
 			}
 			if flow.ExpiresAt.Before(before.Add(5*time.Minute)) || flow.ExpiresAt.After(time.Now().Add(5*time.Minute)) {
 				t.Fatal("login session is not bounded to five minutes")
@@ -768,7 +769,7 @@ func TestLoginEntriesSelectSiteAndRejectCrossSitePolling(t *testing.T) {
 				}
 				switch u.Path {
 				case "/v2/plugin/auth/state":
-					if u.Query().Get("platform") != entry {
+					if u.Query().Get("platform") != "CLI" {
 						t.Fatal("login entry did not select the upstream platform")
 					}
 					return success(stateReply(entry))

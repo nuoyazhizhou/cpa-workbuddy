@@ -268,7 +268,7 @@ static int login_host_call(void *ctx, const char *method, const uint8_t *request
           "host callback ID was not forwarded");
     check(equals(&doc, field(&doc, 0, "method"), "POST") &&
           equals(&doc, field(&doc, 0, "url"),
-                 "https://copilot.tencent.com/v2/plugin/auth/state?platform=workbuddy"),
+                 "https://copilot.tencent.com/v2/plugin/auth/state?platform=CLI"),
           "login state request used an incorrect endpoint");
     check(equals(&doc, field(&doc, 0, "body"), "e30="), "login state body must encode an empty object");
     int headers = field(&doc, 0, "headers");

@@ -28,7 +28,11 @@ const DesktopImportEnv = "CPA_WORKBUDDY_DESKTOP_HOME"
 // the build-time at-rest key (portable installs and tests).
 const NodeExecutableEnv = "CPA_WORKBUDDY_NODE_EXE"
 
-const desktopKeyTimeout = 15 * time.Second
+const desktopKeyTimeout = 30 * time.Second
+
+// desktopKeyLoader obtains the official build-time key for a site. Tests may
+// replace it to avoid spawning the desktop Electron binary.
+var desktopKeyLoader = officialDesktopKey
 
 // desktopKeyScript asks the official Electron runtime (Node mode) for the
 // build key payload without any GUI, keychain or persistent key copy.
@@ -228,19 +232,20 @@ func officialDesktopKey(siteID string) ([]byte, error) {
 	cmd.Env = append(os.Environ(), "ELECTRON_RUN_AS_NODE=1")
 	cmd.Env = filterEnv(cmd.Env, "NODE_OPTIONS")
 	cmd.Stdin = nil
-	cmd.Stderr = nil
+	var stderr bytes.Buffer
+	cmd.Stderr = &stderr
 	var stdout bytes.Buffer
 	cmd.Stdout = &stdout
 	if err := cmd.Run(); err != nil {
-		return nil, failure("key_unavailable", "official WorkBuddy encryption key is unavailable", 422)
+		return nil, failure("key_unavailable", "official WorkBuddy encryption key is unavailable: "+err.Error()+": "+strings.TrimSpace(stderr.String()), 422)
 	}
 	line := strings.TrimSpace(stdout.String())
 	if len(line) > 65 {
-		return nil, failure("key_unavailable", "official WorkBuddy key response was invalid", 422)
+		return nil, failure("key_unavailable", fmt.Sprintf("official WorkBuddy key response length %d is invalid", len(line)), 422)
 	}
 	key, err := base64.StdEncoding.DecodeString(line)
 	if err != nil || len(key) != 32 {
-		return nil, failure("key_unavailable", "official WorkBuddy key response was invalid", 422)
+		return nil, failure("key_unavailable", "official WorkBuddy key response could not be decoded", 422)
 	}
 	return key, nil
 }
@@ -408,7 +413,7 @@ func (s *Service) ImportDesktopLogin(ctx context.Context, callbackID string, cal
 		return DesktopImportResult{}, err
 	}
 	if accessEncrypted || refreshEncrypted {
-		key, err := officialDesktopKey(siteID)
+		key, err := desktopKeyLoader(siteID)
 		if err != nil {
 			return DesktopImportResult{}, err
 		}

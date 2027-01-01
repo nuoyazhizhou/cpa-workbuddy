@@ -15,11 +15,12 @@ import (
 )
 
 const (
-	provider    = "workbuddy"
-	appVersion  = "5.9.3"
-	cliVersion  = "2.165.0"
-	loginWindow = 5 * time.Minute
-	maxSessions = 128
+	provider      = "workbuddy"
+	appVersion    = "5.9.3"
+	cliVersion    = "2.165.0"
+	loginPlatform = "CLI"
+	loginWindow   = 5 * time.Minute
+	maxSessions   = 128
 )
 
 // Error is safe to return across the plugin RPC boundary.
@@ -351,7 +352,7 @@ func (s *Service) start(ctx context.Context, req loginRequest, call func(string,
 		"X-No-Enterprise-Id":   {"true"},
 		"X-No-Department-Info": {"true"},
 	}
-	if err := request(ctx, chosen, req.HostCallbackID, call, "POST", "/v2/plugin/auth/state?platform="+chosen.id, headers, []byte("{}"), &got); err != nil {
+	if err := request(ctx, chosen, req.HostCallbackID, call, "POST", "/v2/plugin/auth/state?platform="+loginPlatform, headers, []byte("{}"), &got); err != nil {
 		return nil, publicUpstreamError(err)
 	}
 	if strings.TrimSpace(got.State) == "" {
@@ -365,14 +366,6 @@ func (s *Service) start(ctx context.Context, req loginRequest, call func(string,
 	if err != nil {
 		return nil, err
 	}
-	browserSession, err := randomState()
-	if err != nil {
-		return nil, err
-	}
-	query := page.Query()
-	query.Set("version", appVersion)
-	query.Set("loginSessionId", browserSession)
-	page.RawQuery = query.Encode()
 	if ctx.Err() != nil || !time.Now().Before(expires) {
 		return nil, failure("login_cancelled", "browser login was cancelled or expired", 408)
 	}
@@ -403,7 +396,7 @@ func trustedLoginURL(chosen site, page *url.URL) bool {
 	}
 	// The fixed enterprise sign-in sample uses the legacy CodeBuddy login
 	// page; the current China browser flow uses www.workbuddy.cn.
-	return host == "www.workbuddy.cn" || host == "www.codebuddy.cn"
+	return host == "copilot.tencent.com" || host == "www.workbuddy.cn" || host == "www.codebuddy.cn"
 }
 
 func (s *Service) discard(state string, sess *session) {
