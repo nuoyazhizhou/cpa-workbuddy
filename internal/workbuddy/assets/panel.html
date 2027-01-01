@@ -3285,6 +3285,10 @@
             </button>
             <input id="transferImportFile" type="file" accept="application/json,.json" hidden onchange="importAccountsFromFile(event)">
 
+            <button type="button" id="btnLoginImport" class="btn btn-secondary" onclick="openLoginModal()" title="浏览器登录或从本机客户端导入登录态">
+              <span>登录 / 导入</span>
+            </button>
+
             <button type="button" id="btnRefreshAll" class="btn btn-primary" onclick="refreshAllAccounts()" title="刷新全部账号配额与今日状态" disabled>
               <span>刷新配额</span>
             </button>
@@ -3786,6 +3790,70 @@
         <div class="modal-footer-actions">
           <button type="button" class="btn btn-secondary" onclick="closeTransferModal()">取消</button>
           <button type="button" id="btnTransferConfirm" class="btn btn-primary" onclick="confirmTransferImport()">确认导入</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal: Browser Login & Desktop Session Import -->
+  <div id="loginModal" class="modal-backdrop" hidden onclick="if (event.target === this) closeLoginModal()">
+    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="loginModalTitle" style="max-width:640px;">
+      <div class="modal-header">
+        <div class="modal-header-left">
+          <h2 id="loginModalTitle" class="modal-title">浏览器登录 WorkBuddy 账号</h2>
+          <span class="badge badge-subtle">OAuth 浏览器授权</span>
+        </div>
+        <button type="button" class="modal-close-btn" onclick="closeLoginModal()" aria-label="关闭">
+          <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <line x1="18" y1="6" x2="6" y2="18"/>
+            <line x1="6" y1="6" x2="18" y2="18"/>
+          </svg>
+        </button>
+      </div>
+      <div class="modal-body">
+        <p class="modal-desc">
+          通过浏览器完成 WorkBuddy 授权后，插件会保存令牌并让凭证进入网关池。可反复发起，逐个添加多个账号。
+        </p>
+        <div style="display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap;">
+          <div class="segmented" id="loginSiteSegmented" role="tablist" aria-label="选择登录站点">
+            <span class="segment-indicator" aria-hidden="true"></span>
+            <button type="button" class="segment active" data-login-site="workbuddy" onclick="selectLoginSite('workbuddy')" role="tab" aria-selected="true"><span>国内 (workbuddy)</span></button>
+            <button type="button" class="segment" data-login-site="workbuddy-ai" onclick="selectLoginSite('workbuddy-ai')" role="tab" aria-selected="false"><span>国际 (workbuddy-ai)</span></button>
+          </div>
+          <button type="button" id="btnLoginStart" class="btn btn-primary" onclick="startBrowserLogin()"><span>发起浏览器登录</span></button>
+        </div>
+        <div id="loginFlowBox" hidden style="margin-top:14px; padding:12px; border:1px solid var(--border-subtle, #e6e0d6); border-radius:12px; display:flex; flex-direction:column; gap:10px;">
+          <div style="display:flex; align-items:center; justify-content:space-between; gap:8px;">
+            <span id="loginStep" style="font-size:13px;">请在浏览器中打开授权页并确认登录。</span>
+            <button type="button" id="btnLoginCancel" class="btn btn-secondary btn-sm" onclick="cancelBrowserLogin()">取消登录</button>
+          </div>
+          <div style="display:flex; gap:8px;">
+            <input type="text" id="loginLink" class="cp-input" readonly placeholder="授权链接加载中...">
+            <a id="loginOpen" class="btn btn-secondary btn-sm" href="#" target="_blank" rel="noopener">打开授权页</a>
+            <button type="button" id="btnLoginCopyLink" class="btn btn-secondary btn-sm" onclick="copyLoginLink()">复制链接</button>
+          </div>
+          <div id="loginRemain" style="font-size:12px; opacity:.75;"></div>
+        </div>
+        <div id="loginResultBox" hidden style="margin-top:14px; padding:10px 12px; border-radius:10px; background:var(--surface-subtle, #f6f2eb); font-size:13px;"></div>
+
+        <div style="margin-top:20px; padding-top:16px; border-top:1px dashed var(--border-subtle, #e6e0d6);">
+          <div style="font-weight:600; font-size:14px; margin-bottom:6px;">从本机 WorkBuddy 客户端导入登录态</div>
+          <p class="modal-desc" style="margin:0 0 12px 0;">
+            读取本机客户端当前已登录的令牌（仅导入插件，不修改客户端），适合客户端已登录但插件凭证过期的情况。
+          </p>
+          <div id="importStatusBox" style="font-size:12px; opacity:.8; margin-bottom:10px;">正在读取客户端登录情况...</div>
+          <div style="display:flex; gap:8px; flex-wrap:wrap;">
+            <button type="button" id="btnImportCn" class="btn btn-secondary btn-sm" onclick="importDesktopLogin('workbuddy', this)">导入国内客户端</button>
+            <button type="button" id="btnImportIntl" class="btn btn-secondary btn-sm" onclick="importDesktopLogin('workbuddy-ai', this)">导入国际客户端</button>
+            <button type="button" id="btnImportAll" class="btn btn-secondary btn-sm" onclick="importDesktopLogin('', this)">全部导入</button>
+          </div>
+          <div id="importResultBox" style="font-size:12px; margin-top:10px;"></div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <span style="font-family:var(--font-mono); font-size:11.5px;">授权确认后自动完成验证与入池</span>
+        <div class="modal-footer-actions">
+          <button type="button" class="btn btn-secondary" onclick="closeLoginModal()">关闭</button>
         </div>
       </div>
     </div>
@@ -6570,6 +6638,200 @@
     }
 
     initializeApp();
+
+    // ---- Browser Login & Desktop Session Import ----
+    let wbLoginSite = "workbuddy";
+    let wbLoginFlow = null;
+    let wbLoginTimer = null;
+
+    function selectLoginSite(site) {
+      if (wbLoginFlow || (site !== "workbuddy" && site !== "workbuddy-ai")) return;
+      wbLoginSite = site;
+      document.querySelectorAll("[data-login-site]").forEach(btn => {
+        const active = btn.getAttribute("data-login-site") === site;
+        btn.classList.toggle("active", active);
+        btn.setAttribute("aria-selected", active ? "true" : "false");
+      });
+    }
+
+    function openLoginModal() {
+      openModalEl(el("loginModal"));
+      updateWbLoginControls();
+      loadWbImportStatus();
+    }
+
+    function closeLoginModal() {
+      closeModalEl(el("loginModal"));
+    }
+
+    function stopWbLoginTimer() {
+      if (wbLoginTimer) { clearTimeout(wbLoginTimer); wbLoginTimer = null; }
+    }
+
+    function updateWbLoginControls() {
+      const busy = Boolean(wbLoginFlow);
+      const startBtn = el("btnLoginStart");
+      if (startBtn) startBtn.disabled = busy;
+      document.querySelectorAll("[data-login-site]").forEach(btn => { btn.disabled = busy; });
+      const flowBox = el("loginFlowBox");
+      if (flowBox) flowBox.hidden = !busy;
+    }
+
+    async function copyLoginLink() {
+      const value = el("loginLink") ? el("loginLink").value : "";
+      if (!value) return;
+      const ok = await copyText(value);
+      showToast(ok ? "授权链接已复制" : "复制失败，请手动复制", ok ? "info" : "error");
+    }
+
+    function scheduleWbLoginPoll() {
+      stopWbLoginTimer();
+      if (!wbLoginFlow) return;
+      wbLoginTimer = setTimeout(() => pollWbLoginOnce(wbLoginFlow.flow_id), 3000);
+    }
+
+    async function pollWbLoginOnce(flowId) {
+      wbLoginTimer = null;
+      if (!wbLoginFlow || wbLoginFlow.flow_id !== flowId) return;
+      try {
+        const res = await apiFetch(MGMT_BASE + "/login/poll", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ flow_id: flowId })
+        });
+        if (!wbLoginFlow || wbLoginFlow.flow_id !== flowId) return;
+        if (res.status === "pending") {
+          el("loginStep").textContent = "等待浏览器授权确认...";
+          el("loginRemain").textContent = res.expires_at ? "有效期至 " + formatTime(res.expires_at) : "";
+          scheduleWbLoginPoll();
+          return;
+        }
+        if (res.status === "completed") {
+          const acc = res.account || {};
+          wbLoginFlow = null;
+          stopWbLoginTimer();
+          updateWbLoginControls();
+          el("loginResultBox").hidden = false;
+          el("loginResultBox").textContent = `${acc.updated ? "已更新账号" : "已新增账号"} · ${acc.display_name || acc.uid || acc.id}（${acc.site}）`;
+          showToast("登录完成并已入池：" + (acc.display_name || acc.uid || acc.id), "success");
+          loadWbImportStatus();
+          loadDashboard(false).catch(() => {});
+          return;
+        }
+        el("loginStep").textContent = "授权已结束，请重新发起浏览器登录。";
+        wbLoginFlow = null;
+        stopWbLoginTimer();
+        updateWbLoginControls();
+      } catch (err) {
+        if (!wbLoginFlow || wbLoginFlow.flow_id !== flowId) return;
+        const step = el("loginStep");
+        if (step) step.textContent = "轮询：" + err.message + "（稍后自动重试）";
+        scheduleWbLoginPoll();
+      }
+    }
+
+    async function startBrowserLogin() {
+      if (wbLoginFlow) return;
+      const site = wbLoginSite;
+      const step = el("loginStep");
+      const flowBox = el("loginFlowBox");
+      if (step) step.textContent = "正在申请 WorkBuddy 授权链接...";
+      if (flowBox) flowBox.hidden = false;
+      el("loginLink").value = "";
+      el("loginOpen").href = "#";
+      el("loginRemain").textContent = "";
+      el("loginResultBox").hidden = true;
+      const btn = el("btnLoginStart");
+      if (btn) btn.disabled = true;
+      try {
+        const flow = await apiFetch(MGMT_BASE + "/login/start", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ site })
+        });
+        wbLoginFlow = flow;
+        const url = flow.auth_url || "";
+        el("loginLink").value = url;
+        el("loginOpen").href = url || "#";
+        el("loginStep").textContent = "请在浏览器中打开授权页并确认登录。";
+        el("loginRemain").textContent = flow.expires_at ? "有效期至 " + formatTime(flow.expires_at) : "";
+        updateWbLoginControls();
+        scheduleWbLoginPoll();
+      } catch (err) {
+        wbLoginFlow = null;
+        stopWbLoginTimer();
+        el("loginStep").textContent = "发起登录失败：" + err.message;
+        updateWbLoginControls();
+      }
+    }
+
+    async function cancelBrowserLogin() {
+      const flowId = wbLoginFlow && wbLoginFlow.flow_id;
+      wbLoginFlow = null;
+      stopWbLoginTimer();
+      updateWbLoginControls();
+      el("loginFlowBox").hidden = true;
+      if (!flowId) return;
+      try {
+        await apiFetch(MGMT_BASE + "/login/cancel", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ flow_id: flowId })
+        });
+      } catch (_) {}
+    }
+
+    async function loadWbImportStatus() {
+      const box = el("importStatusBox");
+      if (!box) return;
+      try {
+        const res = await apiFetch(MGMT_BASE + "/import/status");
+        const sites = res.sites || [];
+        box.textContent = sites.map(s => {
+          const label = s.site === "workbuddy-ai" ? "国际" : "国内";
+          if (!s.desktop_active) return `${label}：客户端未登录`;
+          return `${label}：${s.desktop_uid}${s.desktop_encrypted ? "（已加密）" : ""} · ${s.sync_state || (s.imported ? "已导入" : "未导入")}`;
+        }).join("  |  ");
+      } catch (err) {
+        box.textContent = "读取失败：" + err.message;
+      }
+    }
+
+    async function importDesktopLogin(site, btn) {
+      if (btn) btn.disabled = true;
+      const out = el("importResultBox");
+      try {
+        const res = await apiFetch(MGMT_BASE + "/import", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(site ? { site } : {})
+        });
+        const items = res.imported || [];
+        const warns = res.warnings || [];
+        if (items.length) {
+          const text = items.map(i => `${i.site === "workbuddy-ai" ? "国际" : "国内"} ${i.uid}（${i.updated ? "已更新" : "已新增"}，provenance=${i.provenance}）`).join("；");
+          if (out) out.textContent = "导入成功：" + text + (warns.length ? "；警告：" + warns.map(w => w.message).join("；") : "");
+          showToast("桌面登录态已导入插件", "success");
+        } else {
+          if (out) out.textContent = "未导入：" + warns.map(w => w.message).join("；");
+          showToast("未导入桌面登录态", "error");
+        }
+        await loadWbImportStatus();
+        loadDashboard(false).catch(() => {});
+      } catch (err) {
+        if (out) out.textContent = "导入失败：" + err.message;
+        showToast("导入失败：" + err.message, "error");
+      } finally {
+        if (btn) btn.disabled = false;
+      }
+    }
+
+    document.addEventListener("keydown", (e) => {
+      if (e.key === "Escape") {
+        const modal = el("loginModal");
+        if (modal && !modal.hidden) closeLoginModal();
+      }
+    });
   </script>
 </body>
 </html>
