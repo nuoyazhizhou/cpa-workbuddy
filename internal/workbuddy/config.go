@@ -32,6 +32,7 @@ type PluginConfig struct {
 	SmartModelAggregation bool    `json:"smart_model_aggregation" yaml:"smart_model_aggregation"`
 	BlockPaidAfterFree    bool    `json:"block_paid_after_free" yaml:"block_paid_after_free"`
 	ExcludeAutoModels     bool    `json:"exclude_auto_models" yaml:"exclude_auto_models"`
+	ExcludeModels         string  `json:"exclude_models" yaml:"exclude_models"`
 	AutoCheckinEnabled    bool    `json:"auto_checkin_enabled" yaml:"auto_checkin_enabled"`
 	AutoCheckinTime       string  `json:"auto_checkin_time" yaml:"auto_checkin_time"`
 	MinCreditThreshold    float64 `json:"min_credit_threshold" yaml:"min_credit_threshold"`
@@ -94,6 +95,12 @@ func ConfigFields() []ConfigField {
 			Type:        "boolean",
 			Default:     true,
 			Description: "Exclude WorkBuddy built-in auto/default/max routing models (auto, default-model, max-model) from the model list",
+		},
+		{
+			Name:        "exclude_models",
+			Type:        "string",
+			Default:     "",
+			Description: "Comma-separated model IDs or * wildcard patterns (e.g. glm-5.4,*-paid) to exclude from the supplied model list",
 		},
 		{
 			Name:        "auto_checkin_enabled",

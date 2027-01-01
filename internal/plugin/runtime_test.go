@@ -56,8 +56,8 @@ func TestPublicRegistrationAndLifecycle(t *testing.T) {
 	if string(response["ok"]) != "true" || result.SchemaVersion != 10 || result.Metadata.Name != "CPA WorkBuddy" || result.Metadata.Version != workbuddy.Version() {
 		t.Fatalf("unexpected registration: %s", response)
 	}
-	if result.Metadata.Author == "" || !strings.HasPrefix(result.Metadata.GitHubRepository, "https://github.com/") || len(result.Metadata.ConfigFields) != 9 {
-		t.Fatalf("metadata must meet CPA validPlugin with 9 ConfigFields: %+v", result.Metadata)
+	if result.Metadata.Author == "" || !strings.HasPrefix(result.Metadata.GitHubRepository, "https://github.com/") || len(result.Metadata.ConfigFields) != 10 {
+		t.Fatalf("metadata must meet CPA validPlugin with 10 ConfigFields: %+v", result.Metadata)
 	}
 	blockField := false
 	for _, field := range result.Metadata.ConfigFields {

@@ -245,6 +245,7 @@ func (s *Service) finishDiscovery(ctx context.Context, req authModelRequest, cal
 		}
 		result.Models = append(result.Models, info)
 	}
+	result.Models = s.filterExcludedModelInfos(chosen.id, result.Models)
 	if changed {
 		var err error
 		result.AuthUpdate, err = authFromCredential(stored, metadata)

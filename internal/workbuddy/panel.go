@@ -377,6 +377,7 @@ func (s *Service) buildDashboard(ctx context.Context, callbackID string, call fu
 				if s.excludeAutoModelsEnabled() {
 					exposed = filterCatalogModels(rec.Site.id, exposed)
 				}
+				exposed = s.filterExcludedCatalog(rec.Site.id, exposed)
 				blockedByAccount[idx] = freeBlockedModels(rec.Stored, rec.Auth.ID, rec.Site.id, exposed, s.Config())
 				if !e.Disabled {
 					if acct, ok := newFreeGuardAccount(rec.Auth.ID, rec.Site.id, rec.Stored); ok {
@@ -469,6 +470,7 @@ func (s *Service) fetchAccountModels(ctx context.Context, callbackID string, cal
 		if s.excludeAutoModelsEnabled() {
 			models = filterCatalogModels(rec.Site.id, models)
 		}
+		models = s.filterExcludedCatalog(rec.Site.id, models)
 		return AccountModelsResponse{
 			AuthIndex:         rec.AuthIndex,
 			Label:             label,
@@ -532,6 +534,7 @@ func (s *Service) fetchAccountModels(ctx context.Context, callbackID string, cal
 	if s.excludeAutoModelsEnabled() {
 		exposedModels = filterCatalogModels(rec.Site.id, exposedModels)
 	}
+	exposedModels = s.filterExcludedCatalog(rec.Site.id, exposedModels)
 	return AccountModelsResponse{
 		AuthIndex:         rec.AuthIndex,
 		Label:             label,
@@ -606,6 +609,7 @@ func (s *Service) allowPaidForAuth(ctx context.Context, callbackID string, call 
 	if s.excludeAutoModelsEnabled() {
 		exposed = filterCatalogModels(rec.Site.id, exposed)
 	}
+	exposed = s.filterExcludedCatalog(rec.Site.id, exposed)
 	blocked := freeBlockedModels(rec.Stored, rec.Auth.ID, rec.Site.id, exposed, cfg)
 	if !slices.ContainsFunc(blocked, func(item BlockedModel) bool { return item.Model == model }) {
 		return false, nil
