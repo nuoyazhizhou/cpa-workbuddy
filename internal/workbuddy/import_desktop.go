@@ -65,10 +65,10 @@ type desktopEnvelope struct {
 
 type desktopSessionInfo struct {
 	Account struct {
-		UID          string `json:"uid"`
-		Type         string `json:"type"`
-		Nickname     string `json:"nickname"`
-		EnterpriseID string `json:"enterpriseId"`
+		UID          string          `json:"uid"`
+		Type         string          `json:"type"`
+		Nickname     json.RawMessage `json:"nickname"`
+		EnterpriseID string          `json:"enterpriseId"`
 	} `json:"account"`
 	Auth struct {
 		AccessToken      json.RawMessage `json:"accessToken"`
@@ -444,7 +444,7 @@ func (s *Service) ImportDesktopLogin(ctx context.Context, callbackID string, cal
 		Site:           chosen.id,
 		UID:            strings.TrimSpace(info.Account.UID),
 		EnterpriseID:   strings.TrimSpace(info.Account.EnterpriseID),
-		DisplayName:    strings.TrimSpace(info.Account.Nickname),
+		DisplayName:    plainDesktopString(info.Account.Nickname),
 		AccessToken:    access,
 		RefreshToken:   refresh,
 		Domain:         domain,
@@ -530,4 +530,12 @@ func (s *Service) saveImportedAuth(ctx context.Context, callbackID string, call 
 		return "", false, failure("host_save_failed", msg, 502)
 	}
 	return fileName, updated, nil
+}
+
+func plainDesktopString(raw json.RawMessage) string {
+	var value string
+	if err := json.Unmarshal(bytes.TrimSpace(raw), &value); err != nil {
+		return ""
+	}
+	return strings.TrimSpace(value)
 }

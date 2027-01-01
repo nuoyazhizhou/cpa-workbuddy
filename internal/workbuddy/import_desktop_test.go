@@ -77,7 +77,7 @@ func writeDesktopInfoFixture(t *testing.T, home, subdir, prefix, uid string, acc
 		t.Fatal(err)
 	}
 	doc := map[string]any{
-		"account": map[string]any{"uid": uid, "type": "personal", "nickname": "Fixture"},
+		"account": map[string]any{"uid": uid, "type": "personal", "nickname": map[string]any{"$wbEncrypted": 1, "envelope": "fixture"}},
 		"auth": map[string]any{
 			"accessToken":      access,
 			"refreshToken":     refresh,
