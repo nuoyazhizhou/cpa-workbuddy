@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"log"
+	"strings"
 	"sync"
 	"time"
 )
@@ -209,6 +210,18 @@ func (s *Service) execute(ctx context.Context, method string, raw []byte, call f
 			if closeErr != nil {
 				lease.reportCleanup("upstream", closeErr)
 			}
+			if paidModel, ok := s.shouldFallBackToPaid(ctx, call, req, chatHTTPFailure(opened.StatusCode, opened.Headers, body)); ok && opened.StatusCode == 429 {
+				fallbackReq := req
+				fallbackReq.Model = paidModel
+				fallbackReq.allowPaidFallback = true
+				nextPrepared, prepErr := s.prepareChat(fallbackReq, call)
+				if prepErr == nil {
+					if guardErr := s.enforceCreditGuard(ctx, fallbackReq, call, nextPrepared); guardErr == nil {
+						prepared = nextPrepared
+						continue
+					}
+				}
+			}
 			if prepared.messages && !signatureCorrected && messagesSignatureRejected(body) {
 				rewritten, changed, err := dropMessagesThinking(prepared.request.Body, true)
 				if err != nil {
@@ -254,6 +267,11 @@ func (s *Service) execute(ctx context.Context, method string, raw []byte, call f
 			siteID = "workbuddy"
 		}
 		factor := s.lookupModelCreditFactor(siteID, req.Model)
+		if strings.TrimSpace(prepared.upstreamModel) != "" && !strings.EqualFold(prepared.upstreamModel, req.Model) {
+			if f := s.lookupModelCreditFactor(siteID, prepared.upstreamModel); f >= 0 {
+				factor = f
+			}
+		}
 		if !streaming {
 			payload, parseErr := prepared.consume(read, nil)
 			closeErr := cleanup()

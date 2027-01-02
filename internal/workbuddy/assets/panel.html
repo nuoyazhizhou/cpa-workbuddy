@@ -3518,6 +3518,18 @@
                   <input type="text" id="cfgExcludeModels" class="cp-input" placeholder="例如 glm-5.4,*-paid" onchange="onConfigFormInput()">
                 </div>
               </div>
+              <div class="field-row">
+                <div class="field-copy">
+                  <label class="field-title" for="cfgFreeToPaidFallback">免费额度耗尽后自动用付费兜底</label>
+                  <span class="field-hint">开启后先使用免费模型；仅当全池免费窗口都冷却（6004）时，自动切换到同模型的 &lt;model&gt;-paid 付费变体（需未在上方排除 *-paid）</span>
+                </div>
+                <div class="field-control">
+                  <label class="toggle-switch">
+                    <input type="checkbox" id="cfgFreeToPaidFallback" onchange="onConfigFormInput()">
+                    <span class="toggle-slider"></span>
+                  </label>
+                </div>
+              </div>
             </div>
 
             <div id="configPrefixWarning" class="inline-banner" hidden>
@@ -5417,6 +5429,7 @@
         block_paid_after_free: el("cfgBlockPaidAfterFree").checked,
         exclude_auto_models: el("cfgExcludeAutoModels").checked,
         exclude_models: el("cfgExcludeModels").value.trim(),
+        free_to_paid_fallback: el("cfgFreeToPaidFallback").checked,
         auto_checkin_enabled: el("cfgAutoEnabled").checked,
         auto_checkin_time: el("cfgAnchorTime").value.trim(),
         min_credit_threshold: Number(el("cfgMinCreditThreshold").value.trim()),
@@ -5506,6 +5519,7 @@
         block_paid_after_free: cfg.block_paid_after_free === true,
         exclude_auto_models: cfg.exclude_auto_models !== false,
         exclude_models: cfg.exclude_models || "",
+        free_to_paid_fallback: cfg.free_to_paid_fallback === true,
         auto_checkin_enabled: !!cfg.auto_checkin_enabled,
         auto_checkin_time: cfg.auto_checkin_time || "09:00",
         min_credit_threshold: Number.isFinite(Number(cfg.min_credit_threshold)) ? Number(cfg.min_credit_threshold) : 0,
@@ -5517,6 +5531,7 @@
       el("cfgBlockPaidAfterFree").checked = savedConfigSnapshot.block_paid_after_free;
       el("cfgExcludeAutoModels").checked = savedConfigSnapshot.exclude_auto_models;
       el("cfgExcludeModels").value = savedConfigSnapshot.exclude_models || "";
+      el("cfgFreeToPaidFallback").checked = savedConfigSnapshot.free_to_paid_fallback;
       el("cfgAutoEnabled").checked = savedConfigSnapshot.auto_checkin_enabled;
       el("cfgAnchorTime").value = savedConfigSnapshot.auto_checkin_time;
       el("cfgMinCreditThreshold").value = savedConfigSnapshot.min_credit_threshold;
@@ -6847,4 +6862,3 @@
   </script>
 </body>
 </html>
-

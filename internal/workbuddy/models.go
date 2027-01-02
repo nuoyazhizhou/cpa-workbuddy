@@ -228,6 +228,9 @@ func (s *Service) finishDiscovery(ctx context.Context, req authModelRequest, cal
 		exposedModels = aggregateCatalogModels(exposedModels)
 	}
 	if cooldowns := s.modelCooldownsFor(req.AuthID); len(cooldowns) > 0 {
+		if s.Config().FreeToPaidFallback {
+			cooldowns = s.cooldownsWithoutPaidBacking(chosen.id, prefix, exposedModels, cooldowns)
+		}
 		exposedModels = filterCooldownSuppliedModels(chosen.id, prefix, exposedModels, cooldowns)
 	}
 	if status == "success" && len(exposedModels) == 0 {

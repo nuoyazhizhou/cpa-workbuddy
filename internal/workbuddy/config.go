@@ -33,6 +33,7 @@ type PluginConfig struct {
 	BlockPaidAfterFree    bool    `json:"block_paid_after_free" yaml:"block_paid_after_free"`
 	ExcludeAutoModels     bool    `json:"exclude_auto_models" yaml:"exclude_auto_models"`
 	ExcludeModels         string  `json:"exclude_models" yaml:"exclude_models"`
+	FreeToPaidFallback    bool    `json:"free_to_paid_fallback" yaml:"free_to_paid_fallback"`
 	AutoCheckinEnabled    bool    `json:"auto_checkin_enabled" yaml:"auto_checkin_enabled"`
 	AutoCheckinTime       string  `json:"auto_checkin_time" yaml:"auto_checkin_time"`
 	MinCreditThreshold    float64 `json:"min_credit_threshold" yaml:"min_credit_threshold"`
@@ -101,6 +102,12 @@ func ConfigFields() []ConfigField {
 			Type:        "string",
 			Default:     "",
 			Description: "Comma-separated model IDs or * wildcard patterns (e.g. glm-5.4,*-paid) to exclude from the supplied model list",
+		},
+		{
+			Name:        "free_to_paid_fallback",
+			Type:        "boolean",
+			Default:     false,
+			Description: "When free models exhaust their 6004 usage window, fall back automatically to their paid variants (<model>-paid) only after every account's free window is exhausted",
 		},
 		{
 			Name:        "auto_checkin_enabled",

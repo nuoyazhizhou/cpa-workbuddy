@@ -30,6 +30,10 @@ type executorRequest struct {
 	AuthMetadata    map[string]any
 	HostCallbackID  string `json:"host_callback_id"`
 	StreamID        string `json:"stream_id"`
+	// allowPaidFallback marks an internal re-prepare after free 6004 exhaustion
+	// so the paid-after-free guard and credit guard do not veto the explicit
+	// operator-enabled paid twin.
+	allowPaidFallback bool
 }
 
 type preparedChat struct {
@@ -86,8 +90,10 @@ func (s *Service) prepareChat(req executorRequest, call func(string, []byte) ([]
 		format = "claude"
 	}
 	capabilities := accountChatModel(stored, req.AuthID, model)
-	if err := s.enforceFreeModelGuard(stored, req.AuthID, chosen, req.Model, requestedModel, model, capabilities, call); err != nil {
-		return preparedChat{}, err
+	if !req.allowPaidFallback {
+		if err := s.enforceFreeModelGuard(stored, req.AuthID, chosen, req.Model, requestedModel, model, capabilities, call); err != nil {
+			return preparedChat{}, err
+		}
 	}
 	translation, payload, err := translateChatRequest(req, format, model, capabilities)
 	if err != nil {
